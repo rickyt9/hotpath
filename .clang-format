@@ -2,3 +2,5 @@ BasedOnStyle: LLVM
 BreakBeforeBraces: Custom
 BraceWrapping:
   AfterClass: false
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: Never
