@@ -12,37 +12,36 @@ public:
     SpscQueue() {
     }
 
-    bool push(T item) {
+    bool push(const T& item) {
         std::scoped_lock<std::mutex> lock(mut);
-        if (back - front == N) {
+        if (size() == N)
             return false;
-        }
-        data[back++ & (N - 1)] = item;
+        data[back++ & N - 1] = item;
         return true;
     }
 
-    T* top() {
+    bool push(T&& item) {
         std::scoped_lock<std::mutex> lock(mut);
+        if (size() == N)
+            return false;
+        data[back++ & N - 1] = std::move(item);
+        return true;
     }
 
-    bool pop() {
+    bool pop(T& item) {
         std::scoped_lock<std::mutex> lock(mut);
-        if (back == front) {
+        if (empty())
             return false;
-        }
-        auto index = front & (N - 1);
-        front++;
+        item = std::move(data[front++ & N - 1]);
         return true;
     }
 
 private:
     std::size_t size() {
-        std::scoped_lock<std::mutex> lock(mut);
         return back - front;
     }
 
     bool empty() {
-        std::scoped_lock<std::mutex> lock(mut);
         return back == front;
     }
 
