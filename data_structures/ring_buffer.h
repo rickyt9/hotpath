@@ -7,10 +7,7 @@
 template <typename T, std::size_t N>
 class SpscQueue {
 public:
-    static_assert(std::has_single_bit(N), "Capacity must be a power of 2");
-
-    SpscQueue() {
-    }
+    static_assert(std::has_single_bit(N), "Capacity must be a non-zero power of 2");
 
     bool push(const T& item) {
         std::scoped_lock<std::mutex> lock(mut);
