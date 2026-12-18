@@ -43,6 +43,7 @@ private:
     }
 
 private:
+    static constexpr std::size_t capacity = N;
     std::array<T, N> data;
     std::mutex mut{};
     std::size_t front{};
