@@ -65,27 +65,27 @@ public:
 
     template <typename U> requires std::assignable_from<T&, U>
     bool push(U&& item) {
-        auto write_idx = write_idx_.load(std::memory_order_relaxed);
-        if (write_idx - read_idx_.load(std::memory_order_acquire) == capacity)
+        auto tail = tail_.load(std::memory_order_relaxed);
+        if (tail - head_.load(std::memory_order_acquire) == capacity)
             return false;
-        data_[write_idx & mask] = std::forward<U>(item);
-        write_idx_.store(write_idx + 1, std::memory_order_release);
+        data_[tail & mask] = std::forward<U>(item);
+        tail_.store(tail + 1, std::memory_order_release);
         return true;
     }
 
     bool pop(T& item) {
-        auto read_idx = read_idx_.load(std::memory_order_relaxed);
-        if (read_idx == write_idx_.load(std::memory_order_acquire))
+        auto head = head_.load(std::memory_order_relaxed);
+        if (head == tail_.load(std::memory_order_acquire))
             return false;
-        item = std::move(data_[read_idx & mask]);
-        read_idx_.store(read_idx + 1, std::memory_order_release);
+        item = std::move(data_[head & mask]);
+        head_.store(head + 1, std::memory_order_release);
         return true;
     }
 
 private:
     static constexpr std::size_t mask = N - 1;
 
-    alignas(cache_line) std::atomic<std::size_t> read_idx_{};
-    alignas(cache_line) std::atomic<std::size_t> write_idx_{};
+    alignas(cache_line) std::atomic<std::size_t> head_{};
+    alignas(cache_line) std::atomic<std::size_t> tail_{};
     alignas(cache_line) std::array<T, N> data_;
 };
