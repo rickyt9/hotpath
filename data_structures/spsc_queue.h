@@ -34,7 +34,7 @@ public:
             return false;
         
         // If we reach this point, it's guaranteed there is a slot to construct
-        std::construct_at(to_slot(tail & mask), std::forward<Arg>(item));
+        std::construct_at(to_slot(tail), std::forward<Arg>(item));
 
         tail_.store(tail + 1, std::memory_order_release);
         return true;
@@ -46,8 +46,9 @@ public:
             return false;
         
         // If we reach this point, it's guaranteed there is something to pop
-        item = std::move(std::launder(std::reinterpret_cast<T>(&buffer + (head & mask))));
-        std::destroy_at(&buffer_ + (head & mask));
+        T* source = std::launder(to_slot(head));
+        item = std::move(*source);
+        std::destroy_at(source);
 
         head_.store(head + 1, std::memory_order_release);
         return true;
@@ -55,7 +56,7 @@ public:
 
 private:
     T* to_slot(std::size_t index) {
-        return reinterpret_cast<T*>(buffer_ + index * sizeof(T));
+        return reinterpret_cast<T*>(buffer_ + (index & mask) * sizeof(T));
     }
 
 private:
