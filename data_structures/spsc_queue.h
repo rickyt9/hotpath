@@ -24,6 +24,10 @@ public:
     static constexpr std::size_t capacity = N;
 
     ~spsc_queue() {
+        auto head = head_.load(std::memory_order_relaxed);
+        auto tail = tail_.load(std::memory_order_relaxed);
+        for (;head != tail; ++head)
+            std::destroy_at(std::launder(to_slot(head)));
     }
 
     template <typename Arg>
