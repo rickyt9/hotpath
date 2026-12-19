@@ -17,11 +17,22 @@ inline constexpr std::size_t cache_line = 128uz;
  * - Slots before head and tail hold LIVE objects. Every other slot is raw bytes, no object.
 */
 template <typename T, std::size_t N>
+requires std::is_nothrow_move_assignable_v<T>
 class spsc_queue {
 public:
     static_assert(std::has_single_bit(N), "Capacity must be a non-zero power of 2");
 
     static constexpr std::size_t capacity = N;
+
+    spsc_queue() = default;
+
+    // No copy operations
+    spsc_queue(const spsc_queue&) = delete;
+    spsc_queue& operator=(const spsc_queue&) = delete;
+
+    // No move operations
+    spsc_queue(spsc_queue&&) = delete;
+    spsc_queue& operator=(spsc_queue&&) = delete;
 
     ~spsc_queue() {
         auto head = head_.load(std::memory_order_relaxed);
@@ -30,18 +41,24 @@ public:
             std::destroy_at(std::launder(to_slot(head)));
     }
 
-    template <typename Arg>
-    requires std::constructible_from<T, Arg>
-    bool push(Arg&& item) {
+    template <typename... Args>
+    requires std::constructible_from<T, Args...>
+    bool emplace(Args&&... args) {
         auto tail = tail_.load(std::memory_order_relaxed);
         if (tail - head_.load(std::memory_order_acquire) == capacity)
             return false;
-        
+
         // If we reach this point, it's guaranteed there is a slot to construct
-        std::construct_at(to_slot(tail), std::forward<Arg>(item));
+        std::construct_at(to_slot(tail), std::forward<Args>(args)...);
 
         tail_.store(tail + 1, std::memory_order_release);
         return true;
+    }
+
+    template <typename Arg>
+    requires std::constructible_from<T, Arg>
+    bool push(Arg&& item) {
+        return emplace(std::forward<Arg>(item));
     }
 
     bool pop(T& item) {
