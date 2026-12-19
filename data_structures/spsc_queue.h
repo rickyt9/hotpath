@@ -11,12 +11,11 @@
 
 inline constexpr std::size_t cache_line = 128uz;
 
-// "U can be assigned into an lvalue of type T". The deduced type comes first
-// so the concept can be used directly as a constrained template parameter.
-template <typename U, typename T>
-concept assignable_to = std::assignable_from<T&, U>;
-
-// Lock-free version
+/**
+ * Lock-free Queue
+ * Invariants:
+ * - Slots before head and tail hold LIVE objects. Every other slot is raw bytes, no object.
+*/
 template <typename T, std::size_t N>
 class spsc_queue {
 public:
@@ -24,12 +23,19 @@ public:
 
     static constexpr std::size_t capacity = N;
 
-    template <assignable_to<T> U>
-    bool push(U&& item) {
+    ~spsc_queue() {
+    }
+
+    template <typename Arg>
+    requires std::constructible_from<T, Arg>
+    bool push(Arg&& item) {
         auto tail = tail_.load(std::memory_order_relaxed);
         if (tail - head_.load(std::memory_order_acquire) == capacity)
             return false;
-        data_[tail & mask] = std::forward<U>(item);
+        
+        // If we reach this point, it's guaranteed there is a slot to construct
+        std::construct_at(to_slot(tail & mask), std::forward<Arg>(item));
+
         tail_.store(tail + 1, std::memory_order_release);
         return true;
     }
@@ -38,9 +44,18 @@ public:
         auto head = head_.load(std::memory_order_relaxed);
         if (head == tail_.load(std::memory_order_acquire))
             return false;
-        item = std::move(data_[head & mask]);
+        
+        // If we reach this point, it's guaranteed there is something to pop
+        item = std::move(std::launder(std::reinterpret_cast<T>(&buffer + (head & mask))));
+        std::destroy_at(&buffer_ + (head & mask));
+
         head_.store(head + 1, std::memory_order_release);
         return true;
+    }
+
+private:
+    T* to_slot(std::size_t index) {
+        return reinterpret_cast<T*>(buffer_ + index * sizeof(T));
     }
 
 private:
@@ -48,5 +63,6 @@ private:
 
     alignas(cache_line) std::atomic<std::size_t> head_{};
     alignas(cache_line) std::atomic<std::size_t> tail_{};
-    alignas(cache_line) std::array<T, N> data_;
+    // Strictest alignment wins: own cache line, and valid for over-aligned T.
+    alignas(cache_line) alignas(T) std::byte buffer_[sizeof(T) * N];
 };
