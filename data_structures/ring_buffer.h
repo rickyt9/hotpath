@@ -1,12 +1,13 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <concepts>
 #include <cstddef>
 #include <memory>
 #include <mutex>
 #include <new>
 
-constexpr std::size_t cache_line = 128uz;
+inline constexpr std::size_t cache_line = 128uz;
 
 template <typename T, std::size_t N>
 class SpscQueue {
@@ -60,20 +61,14 @@ class LockFreeSpscQueue {
 public:
     static_assert(std::has_single_bit(N), "Capacity must be a non-zero power of 2");
 
-    bool push(const T& item) {
-        auto write_idx = write_idx_.load(std::memory_order_relaxed);
-        if (write_idx - read_idx_.load(std::memory_order_acquire) == N)
-            return false;
-        data[write_idx & N - 1] = item;
-        write_idx_.store(write_idx + 1, std::memory_order_release);
-        return true;
-    }
+    static constexpr std::size_t capacity = N;
 
-    bool push(T&& item) {
+    template <typename U> requires std::assignable_from<T&, U>
+    bool push(U&& item) {
         auto write_idx = write_idx_.load(std::memory_order_relaxed);
-        if (write_idx - read_idx_.load(std::memory_order_acquire) == N)
+        if (write_idx - read_idx_.load(std::memory_order_acquire) == capacity)
             return false;
-        data[write_idx & N - 1] = std::move(item);
+        data_[write_idx & mask] = std::forward<U>(item);
         write_idx_.store(write_idx + 1, std::memory_order_release);
         return true;
     }
@@ -82,15 +77,15 @@ public:
         auto read_idx = read_idx_.load(std::memory_order_relaxed);
         if (read_idx == write_idx_.load(std::memory_order_acquire))
             return false;
-        item = std::move(data[read_idx & N - 1]);
+        item = std::move(data_[read_idx & mask]);
         read_idx_.store(read_idx + 1, std::memory_order_release);
         return true;
     }
 
 private:
-    static constexpr std::size_t capacity = N;
+    static constexpr std::size_t mask = N - 1;
 
     alignas(cache_line) std::atomic<std::size_t> read_idx_{};
     alignas(cache_line) std::atomic<std::size_t> write_idx_{};
-    alignas(cache_line) std::array<T, N> data;
+    alignas(cache_line) std::array<T, N> data_;
 };
