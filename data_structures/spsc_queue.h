@@ -1,3 +1,5 @@
+#pragma once
+
 #include <array>
 #include <atomic>
 #include <bit>
@@ -9,61 +11,20 @@
 
 inline constexpr std::size_t cache_line = 128uz;
 
-template <typename T, std::size_t N>
-class SpscQueue {
-public:
-    static_assert(std::has_single_bit(N), "Capacity must be a non-zero power of 2");
-
-    bool push(const T& item) {
-        std::scoped_lock<std::mutex> lock(mut);
-        if (size() == N)
-            return false;
-        data[back++ & N - 1] = item;
-        return true;
-    }
-
-    bool push(T&& item) {
-        std::scoped_lock<std::mutex> lock(mut);
-        if (size() == N)
-            return false;
-        data[back++ & N - 1] = std::move(item);
-        return true;
-    }
-
-    bool pop(T& item) {
-        std::scoped_lock<std::mutex> lock(mut);
-        if (empty())
-            return false;
-        item = std::move(data[front++ & N - 1]);
-        return true;
-    }
-
-private:
-    std::size_t size() {
-        return back - front;
-    }
-
-    bool empty() {
-        return back == front;
-    }
-
-private:
-    static constexpr std::size_t capacity = N;
-    std::array<T, N> data;
-    std::mutex mut{};
-    std::size_t front{};
-    std::size_t back{};
-};
+// "U can be assigned into an lvalue of type T". The deduced type comes first
+// so the concept can be used directly as a constrained template parameter.
+template <typename U, typename T>
+concept assignable_to = std::assignable_from<T&, U>;
 
 // Lock-free version
 template <typename T, std::size_t N>
-class LockFreeSpscQueue {
+class spsc_queue {
 public:
     static_assert(std::has_single_bit(N), "Capacity must be a non-zero power of 2");
 
     static constexpr std::size_t capacity = N;
 
-    template <typename U> requires std::assignable_from<T&, U>
+    template <assignable_to<T> U>
     bool push(U&& item) {
         auto tail = tail_.load(std::memory_order_relaxed);
         if (tail - head_.load(std::memory_order_acquire) == capacity)
