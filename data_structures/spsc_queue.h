@@ -1,23 +1,26 @@
 #pragma once
 
-#include <array>
 #include <atomic>
 #include <bit>
 #include <concepts>
 #include <cstddef>
 #include <memory>
-#include <mutex>
 #include <new>
+#include <type_traits>
+#include <utility>
 
 inline constexpr std::size_t cache_line = 128uz;
+
+// a throwing move could leave the element half-moved, so it must not throw.
+template <typename T>
+concept nothrow_move_assignable = std::is_nothrow_move_assignable_v<T>;
 
 /**
  * Lock-free Queue
  * Invariants:
- * - Slots before head and tail hold LIVE objects. Every other slot is raw bytes, no object.
+ * - Slots between head and tail hold LIVE objects. Every other slot is raw bytes, no object.
 */
-template <typename T, std::size_t N>
-requires std::is_nothrow_move_assignable_v<T>
+template <nothrow_move_assignable T, std::size_t N>
 class spsc_queue {
 public:
     static_assert(std::has_single_bit(N), "Capacity must be a non-zero power of 2");
