@@ -25,3 +25,16 @@ add_executable(bench.tsk
 target_compile_options(bench.tsk PRIVATE
     -O3 -DNDEBUG
 )
+
+# Memory pool tests: single-threaded, so ASan + UBSan instead of TSan.
+add_executable(pool_test.tsk
+    data_structures/pool_test.cpp
+)
+
+target_compile_options(pool_test.tsk PRIVATE
+    -fsanitize=address,undefined -O1 -g -Wall -Wextra
+)
+
+target_link_options(pool_test.tsk PRIVATE
+    -fsanitize=address,undefined
+)
