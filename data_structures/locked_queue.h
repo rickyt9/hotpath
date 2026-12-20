@@ -1,13 +1,10 @@
 #pragma once
 
 #include <array>
-#include <atomic>
 #include <bit>
-#include <concepts>
 #include <cstddef>
-#include <memory>
 #include <mutex>
-#include <new>
+#include <utility>
 
 template <typename T, std::size_t N>
 class locked_queue {
