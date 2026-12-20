@@ -16,3 +16,12 @@ target_compile_options(main.tsk PRIVATE
 target_link_options(main.tsk PRIVATE
     -fsanitize=thread
 )
+
+# Benchmark: optimized, no sanitizers (they distort timings).
+add_executable(bench.tsk
+    data_structures/bench.cpp
+)
+
+target_compile_options(bench.tsk PRIVATE
+    -O3 -DNDEBUG
+)
