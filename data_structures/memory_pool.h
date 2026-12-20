@@ -64,13 +64,13 @@ public:
     }
 
     void deallocate(T* item) noexcept {
-        auto index = reinterpret_cast<block*>(item) - blocks_;
+        auto* freed = reinterpret_cast<block*>(item);
+        auto index = freed - blocks_;
         assert(index >= 0 && std::cmp_less(index, N));
 
-        auto new_head = static_cast<std::uint32_t>(index);
         std::destroy_at(item);
-        blocks_[new_head].next = free_head_;
-        free_head_ = new_head;
+        freed->next = free_head_;
+        free_head_ = static_cast<std::uint32_t>(index);
     }
 
 private:
