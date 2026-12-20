@@ -22,15 +22,17 @@
 */
 template <typename T, std::size_t N>
 class memory_pool {
+    using index_t = std::uint32_t;
+
 public:
     static_assert(N > 0, "Capacity must be greater than 0");
-    static_assert(N <= std::numeric_limits<std::uint32_t>::max(),
-                  "Capacity must fit in the 32-bit free-list index");
+    static_assert(N <= std::numeric_limits<index_t>::max(),
+                  "Capacity must fit in index_t");
 
     static constexpr std::size_t capacity = N;
 
     memory_pool() {
-        for (std::uint32_t i{}; i < N; ++i)
+        for (index_t i{}; i < N; ++i)
             blocks_[i].next = i + 1;
     }
 
@@ -44,9 +46,9 @@ public:
 
     ~memory_pool() {
         std::bitset<N> is_free{};
-        for (std::uint32_t i{free_head_}; i < N; i = blocks_[i].next)
+        for (index_t i{free_head_}; i < N; i = blocks_[i].next)
             is_free.set(i);
-        for (std::uint32_t i{}; i < N; ++i) {
+        for (index_t i{}; i < N; ++i) {
             if (!is_free[i])
                 std::destroy_at(&blocks_[i].item);
         }
@@ -70,18 +72,18 @@ public:
 
         std::destroy_at(item);
         freed->next = free_head_;
-        free_head_ = static_cast<std::uint32_t>(index);
+        free_head_ = static_cast<index_t>(index);
     }
 
 private:
     union block {
         T item;
-        std::uint32_t next;
+        index_t next;
         // Empty on purpose, not defaulted: the pool manages the lifetime of item.
         block() {}
         ~block() {}
     };
 
     alignas(cache_line) block blocks_[N];
-    std::uint32_t free_head_{};
+    index_t free_head_{};
 };
