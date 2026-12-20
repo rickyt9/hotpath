@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cache_line.h"
+
 #include <atomic>
 #include <bit>
 #include <concepts>
@@ -8,8 +10,6 @@
 #include <new>
 #include <type_traits>
 #include <utility>
-
-inline constexpr std::size_t cache_line = 128uz;
 
 // a throwing move could leave the element half-moved, so it must not throw.
 template <typename T>
