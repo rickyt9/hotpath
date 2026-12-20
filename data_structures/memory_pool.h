@@ -22,6 +22,14 @@ public:
         for (std::uint32_t i{}; i < N; ++i)
             blocks_[i].next = i + 1;
     }
+
+    // No copy operations
+    memory_pool(const memory_pool&) = delete;
+    memory_pool& operator=(const memory_pool&) = delete;
+
+    // No move operations
+    memory_pool(memory_pool&&) = delete;
+    memory_pool& operator=(memory_pool&&) = delete;
     
     ~memory_pool() {
         std::bitset<N> is_free{};
